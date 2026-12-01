@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Read Ruby version from Gemfile.lock
+        id: ruby
+        run: |
+          set -euo pipefail
+          version=$(awk '/^RUBY VERSION/ { getline; sub(/p[0-9]+$/, "", $2); print $2 }' Gemfile.lock)
+          if [ -z "$version" ]; then
+            echo "::error file=Gemfile.lock::Gemfile.lock has no RUBY VERSION section"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: ${{ steps.ruby.outputs.version }}
+          bundler-cache: true
+      - name: Build site
+        run: bundle exec jekyll build --trace
